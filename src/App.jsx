@@ -19,7 +19,7 @@ function enhanceImage(file) {
     reader.onload = (e) => {
       const img = new Image();
       img.onload = () => {
-        const size = 300;
+        const size = 1080;
         const canvas = document.createElement("canvas");
         canvas.width = size; canvas.height = size;
         const ctx = canvas.getContext("2d");
@@ -133,7 +133,7 @@ JSONのみ返してください:
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          model: "claude-sonnet-4-20250514",
+          model: "claude-haiku-4-5-20251001",
           max_tokens: 1000,
           messages: [{ role: "user", content: [
             { type: "image", source: { type: "base64", media_type: "image/jpeg", data: imageBase64 } },
