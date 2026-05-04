@@ -1,7 +1,15 @@
 import { useState } from "react";
 
+const CATEGORY_TABS = ["レディース", "メンズ", "靴"];
+
 const CONDITION_OPTIONS = ["新品・未使用", "未使用に近い", "目立った傷や汚れなし", "やや傷や汚れあり", "傷や汚れあり"];
-const SIZE_OPTIONS = ["FREE", "XS", "S", "M", "L", "XL", "XXL", "その他"];
+
+const SIZE_OPTIONS = {
+  "レディース": ["FREE", "XS", "S", "M", "L", "XL", "XXL", "その他"],
+  "メンズ": ["XS", "S", "M", "L", "XL", "XXL", "XXXL", "その他"],
+  "靴": ["22.0", "22.5", "23.0", "23.5", "24.0", "24.5", "25.0", "25.5", "26.0", "26.5", "27.0", "27.5", "28.0", "28.5", "29.0", "30.0", "その他"],
+};
+
 const SHIPPING_OPTIONS = ["らくらくメルカリ便", "ゆうゆうメルカリ便", "普通郵便", "おまかせ"];
 const DAYS_OPTIONS = ["1〜2日", "2〜3日", "4〜7日", "1週間以上"];
 
@@ -71,6 +79,7 @@ function enhanceImage(file) {
 }
 
 export default function App() {
+  const [tab, setTab] = useState("レディース");
   const [originalUrl, setOriginalUrl] = useState(null);
   const [enhancedUrl, setEnhancedUrl] = useState(null);
   const [imageBase64, setImageBase64] = useState(null);
@@ -83,6 +92,12 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
   const [copied, setCopied] = useState({});
+
+  const handleTabChange = (t) => {
+    setTab(t);
+    setSize(SIZE_OPTIONS[t][t === "靴" ? 4 : t === "メンズ" ? 2 : 3]);
+    setResult(null);
+  };
 
   const handleFile = async (file) => {
     if (!file || !file.type.startsWith("image/")) return;
@@ -106,13 +121,17 @@ export default function App() {
     if (!imageBase64) return;
     setLoading(true); setResult(null);
     try {
+      const categoryHint = tab === "靴" ? "靴・シューズ" : tab === "メンズ" ? "メンズファッション" : "レディースファッション";
+      const sizeLabel = tab === "靴" ? `${size}cm` : size;
       const prompt = `この商品画像を見て、メルカリへの出品情報をJSON形式で生成してください。
-条件: 状態=${condition} サイズ=${size} 発送=${shipping} 発送目安=${days}
+カテゴリ種別: ${categoryHint}
+条件: 状態=${condition} サイズ=${sizeLabel} 発送=${shipping} 発送目安=${days}
 JSONのみ返してください:
-{"title":"タイトル40文字以内","brand":"ブランド名","category":"カテゴリ","color":"カラー","price":"数字のみ","price_reason":"価格根拠1行","description":"説明文200文字","tags":["タグ1","タグ2","タグ3","タグ4","タグ5"]}`;
-      const res = await fetch("https://api.anthropic.com/v1/messages", {
+{"title":"タイトル40文字以内","brand":"ブランド名","category":"メルカリカテゴリ","color":"カラー","price":"数字のみ","price_reason":"価格根拠1行","description":"説明文200文字","tags":["タグ1","タグ2","タグ3","タグ4","タグ5"]}`;
+
+      const res = await fetch("/api/generate", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-api-key": import.meta.env.VITE_ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           model: "claude-sonnet-4-20250514",
           max_tokens: 1000,
@@ -137,10 +156,12 @@ JSONのみ返してください:
 
   const copyAll = () => {
     if (!result) return;
-    copy("all", `【タイトル】\n${result.title}\n\n【カテゴリ】\n${result.category}\n\n【ブランド】\n${result.brand}\n\n【サイズ】\n${size}\n\n【カラー】\n${result.color}\n\n【状態】\n${condition}\n\n【価格】\n¥${Number(result.price).toLocaleString()}\n\n【発送】\n${shipping} / ${days}で発送\n\n【商品説明】\n${result.description}`);
+    const sizeLabel = tab === "靴" ? `${size}cm` : size;
+    copy("all", `【タイトル】\n${result.title}\n\n【カテゴリ】\n${result.category}\n\n【ブランド】\n${result.brand}\n\n【サイズ】\n${sizeLabel}\n\n【カラー】\n${result.color}\n\n【状態】\n${condition}\n\n【価格】\n¥${Number(result.price).toLocaleString()}\n\n【発送】\n${shipping} / ${days}で発送\n\n【商品説明】\n${result.description}`);
   };
 
   const displayUrl = showOriginal ? originalUrl : (enhancedUrl || originalUrl);
+  const sizeOpts = SIZE_OPTIONS[tab];
 
   return (
     <div style={{minHeight:"100vh",background:"#0f0f0f",fontFamily:"'Hiragino Kaku Gothic ProN',sans-serif",color:"#f0ece4"}}>
@@ -149,6 +170,8 @@ JSONのみ返してください:
         *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
         .chip{padding:9px 16px;border-radius:100px;border:1.5px solid #222;background:transparent;color:#555;cursor:pointer;font-size:13px;white-space:nowrap;touch-action:manipulation}
         .chip.on{border-color:#e8734a;background:rgba(232,115,74,0.1);color:#e8734a}
+        .tab{padding:9px 20px;border-radius:100px;border:none;background:transparent;color:#444;cursor:pointer;font-size:14px;font-weight:600;touch-action:manipulation;transition:all 0.15s}
+        .tab.on{background:#1e1e1e;color:#f0ece4;border:1px solid #333}
         .fr{background:#141414;border-radius:12px;padding:14px 16px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border:1px solid #1c1c1c}
         .cb{background:#1a1a1a;border:1px solid #252525;color:#666;padding:6px 13px;border-radius:8px;cursor:pointer;font-size:12px;flex-shrink:0;touch-action:manipulation}
         .cb.ok{border-color:#4caf50;color:#4caf50}
@@ -174,10 +197,19 @@ JSONのみ返してください:
           <span style={{fontFamily:"'Playfair Display',serif",fontSize:26,fontWeight:700}}>uriba</span>
           <span style={{fontSize:12,color:"#3a3a3a",letterSpacing:"0.15em"}}>FOR MERCARI</span>
         </div>
-        <p style={{fontSize:13,color:"#3a3a3a",margin:0}}>撮ってアップするだけ。加工＋出品情報を自動生成。</p>
+        <p style={{fontSize:13,color:"#3a3a3a",margin:"0 0 16px"}}>撮ってアップするだけ。加工＋出品情報を自動生成。</p>
+
+        {/* Category tabs */}
+        <div style={{display:"flex",gap:4,background:"#0a0a0a",borderRadius:100,padding:4,marginBottom:4,border:"1px solid #1a1a1a"}}>
+          {CATEGORY_TABS.map(t => (
+            <button key={t} className={`tab${tab===t?" on":""}`} onClick={()=>handleTabChange(t)} style={{flex:1,textAlign:"center"}}>
+              {t === "レディース" ? "👗 レディース" : t === "メンズ" ? "👔 メンズ" : "👟 靴"}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <div style={{maxWidth:480,margin:"0 auto",padding:"20px 20px 48px"}}>
+      <div style={{maxWidth:480,margin:"0 auto",padding:"16px 20px 48px"}}>
 
         <div className="upload-wrap" style={{marginBottom:10}}>
           <input type="file" accept="image/*" onChange={onInputChange} />
@@ -186,23 +218,16 @@ JSONのみ返してください:
               <img src={displayUrl} alt="" style={{width:"100%",display:"block",borderRadius:14}}/>
               {enhancing && (
                 <div style={{position:"absolute",inset:0,background:"rgba(0,0,0,0.6)",borderRadius:14,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:10}}>
-                  <div className="sp"/>
-                  <div style={{fontSize:13,color:"#888"}}>加工中…</div>
+                  <div className="sp"/><div style={{fontSize:13,color:"#888"}}>加工中…</div>
                 </div>
               )}
-              {!enhancing && (
-                <div style={{position:"absolute",bottom:10,right:10,background:"rgba(0,0,0,0.75)",borderRadius:7,padding:"4px 11px",fontSize:12,color:"#888"}}>
-                  タップで変更
-                </div>
-              )}
+              {!enhancing && <div style={{position:"absolute",bottom:10,right:10,background:"rgba(0,0,0,0.75)",borderRadius:7,padding:"4px 11px",fontSize:12,color:"#888"}}>タップで変更</div>}
             </div>
           ) : (
             <div style={{padding:"40px 20px",textAlign:"center",pointerEvents:"none"}}>
               <div style={{fontSize:36,marginBottom:10}}>📸</div>
               <div style={{fontSize:15,color:"#444",marginBottom:6}}>写真をアップ</div>
-              <div style={{display:"inline-block",padding:"10px 24px",borderRadius:100,background:"#1e1e1e",border:"1px solid #333",fontSize:13,color:"#888"}}>
-                カメラ / ライブラリから選択
-              </div>
+              <div style={{display:"inline-block",padding:"10px 24px",borderRadius:100,background:"#1e1e1e",border:"1px solid #333",fontSize:13,color:"#888"}}>カメラ / ライブラリから選択</div>
             </div>
           )}
         </div>
@@ -218,25 +243,42 @@ JSONのみ返してください:
           </div>
         )}
 
-        {[
-          {label:"CONDITION",opts:CONDITION_OPTIONS,val:condition,set:setCondition},
-          {label:"SIZE",opts:SIZE_OPTIONS,val:size,set:setSize},
-          {label:"SHIPPING",opts:SHIPPING_OPTIONS,val:shipping,set:setShipping},
-          {label:"DAYS TO SHIP",opts:DAYS_OPTIONS,val:days,set:setDays},
-        ].map(({label,opts,val,set})=>(
-          <div key={label} style={{marginBottom:16}}>
-            <div style={{fontSize:11,color:"#333",marginBottom:8,letterSpacing:"0.12em"}}>{label}</div>
-            <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
-              {opts.map(o=><button key={o} className={`chip${val===o?" on":""}`} onClick={()=>set(o)}>{o}</button>)}
-            </div>
+        {/* Condition */}
+        <div style={{marginBottom:16}}>
+          <div style={{fontSize:11,color:"#333",marginBottom:8,letterSpacing:"0.12em"}}>CONDITION</div>
+          <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+            {CONDITION_OPTIONS.map(o=><button key={o} className={`chip${condition===o?" on":""}`} onClick={()=>setCondition(o)}>{o}</button>)}
           </div>
-        ))}
+        </div>
 
-        <div style={{height:8}}/>
+        {/* Size */}
+        <div style={{marginBottom:16}}>
+          <div style={{fontSize:11,color:"#333",marginBottom:8,letterSpacing:"0.12em"}}>
+            {tab === "靴" ? "SIZE (cm)" : "SIZE"}
+          </div>
+          <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+            {sizeOpts.map(o=><button key={o} className={`chip${size===o?" on":""}`} onClick={()=>setSize(o)}>{o}{tab==="靴"&&o!=="その他"?"":""}</button>)}
+          </div>
+        </div>
+
+        {/* Shipping */}
+        <div style={{marginBottom:16}}>
+          <div style={{fontSize:11,color:"#333",marginBottom:8,letterSpacing:"0.12em"}}>SHIPPING</div>
+          <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+            {SHIPPING_OPTIONS.map(o=><button key={o} className={`chip${shipping===o?" on":""}`} onClick={()=>setShipping(o)}>{o}</button>)}
+          </div>
+        </div>
+
+        {/* Days */}
+        <div style={{marginBottom:24}}>
+          <div style={{fontSize:11,color:"#333",marginBottom:8,letterSpacing:"0.12em"}}>DAYS TO SHIP</div>
+          <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+            {DAYS_OPTIONS.map(o=><button key={o} className={`chip${days===o?" on":""}`} onClick={()=>setDays(o)}>{o}</button>)}
+          </div>
+        </div>
+
         <button className="gbtn" onClick={generate} disabled={!imageBase64||loading||enhancing}>
-          {loading
-            ? <span style={{display:"flex",alignItems:"center",justifyContent:"center",gap:9}}><span className="msp"/>AI が分析中...</span>
-            : "✦ 出品情報を生成する"}
+          {loading ? <span style={{display:"flex",alignItems:"center",justifyContent:"center",gap:9}}><span className="msp"/>AI が分析中...</span> : "✦ 出品情報を生成する"}
         </button>
 
         {result&&!result.error&&(
