@@ -19,7 +19,7 @@ function enhanceImage(file) {
     reader.onload = (e) => {
       const img = new Image();
       img.onload = () => {
-        const size = 1080;
+        const size = 300;
         const canvas = document.createElement("canvas");
         canvas.width = size; canvas.height = size;
         const ctx = canvas.getContext("2d");
